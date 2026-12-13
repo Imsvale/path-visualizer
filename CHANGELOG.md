@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5 (revision 6), 2026-12-13
+
+- Fixed a hidden bug where the overlay could interfere with the game's own UI state. No visible effect known.
+
 ## 1.0.4 (revision 5), 2026-11-12
 
 - Fixed overlay being enabled on startup.

@@ -1,4 +1,4 @@
-# Overlay subscription takes other recipes' hook slots (open, 2026-12-13)
+# Overlay subscription takes other recipes' hook slots (fixed, 2026-12-13)
 
 Found in the Ruler, which copied path-visualizer's overlay pattern. The same flaw is in
 `path_visualizer_replace.script.lua` and `path_visualizer_overlay.lua`.
@@ -54,3 +54,10 @@ header) and `ruler_overlay.lua` (`overlay.key()`).
 
 For path-visualizer the per-step work in `subscribe()` (`onProposalApply`, `overlay.poll()`)
 moves into the same wrapper.
+
+## Done (2026-12-13)
+
+`path_visualizer_replace.script.lua` wraps `builtin.ActionFn` as above and calls
+`overlay.subscribe()` (`onEvent`, `useState`, `onStep`, unchanged) at the start of every action
+function; the ActionDescriptor wrapper no longer calls it. Without the ActionFn the overlay
+stays off (nothing would poll the trains).

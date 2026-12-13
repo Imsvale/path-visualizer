@@ -17,9 +17,9 @@
 --
 -- A 3D overlay only renders inside the active action's ActionDescriptor (network-wireframe,
 -- parallelism), so path_visualizer_replace.script.lua puts these lines into every
--- descriptor. subscribe() runs in the action's recipe: its onStep polls the trains (once per
--- game time step, or when the selection changes) and redraws the action when the lines
--- changed.
+-- descriptor. subscribe() runs at the start of every action function (the replace script's
+-- ActionFn wrapper): its onStep polls the trains (once per game time step, or when the
+-- selection changes) and redraws the action when the lines changed.
 --
 -- Nothing is worked out again that can't have changed (2026-10-24):
 -- * the network (each track entity's edges: geometry, end nodes), signal lookups and line
@@ -893,9 +893,10 @@ function overlay.poll()
 	end
 end
 
--- Called while an ActionDescriptor is built, in its action's recipe: polls the trains every
--- step and redraws the action when the lines changed. Hooks are called unconditionally so
--- the recipe's hook order stays stable.
+-- Called at the start of every action function, before the action's own hooks (the replace
+-- script's ActionFn wrapper): polls the trains every step and redraws the action when the
+-- lines changed. Always exactly these three hooks, so they take the same slots on every run
+-- (docs/overlay-hook-slots.md).
 function overlay.subscribe()
 	-- a build was applied (fired by the engine: track, signals, bulldozer, construction tools)
 	react.onEvent("onProposalApply", function()

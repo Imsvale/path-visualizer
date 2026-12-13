@@ -17,6 +17,14 @@
 -- chaining onto it runs first, and an EdgeRenderable it adds passes through our
 -- EdgeRenderable wrapper before our descriptor wrapper decides, so there's never a second one.
 -- Were ours outer, it would add its own before an inner wrapper added another: a crash.
+--
+-- Polling and redrawing (overlay.subscribe, three hooks) happen at the start of every action
+-- function, through a wrapper on builtin.ActionFn. Not in the ActionDescriptor wrapper, where
+-- they first were: a descriptor is built partway through its recipe, often in one branch only,
+-- so hooks declared there take slots the recipe's other branch uses for its own (the
+-- construction menu's default selector action keeps its tooltip's entity ref there; found in
+-- the Ruler, 2026-12-13, docs/overlay-hook-slots.md). Hooks at the start of the ActionFn take
+-- the same slots on every run.
 
 local react = ug_require "::/gui/main/react.lua"
 local builtin = ug_require "::/gui/main/builtin.lua"
@@ -83,6 +91,34 @@ local function doReplace(replacementApi)
 		return
 	end
 
+	-- Every action function runs in a builtin.ActionFn recipe: our hooks go there, before the
+	-- action's own (see the header). Without this the trains are never polled.
+	local previousAFN = previous(builtin.ActionFn)
+	if previousAFN then
+		local wrapped = setmetatable({}, { __mode = "k" }) -- action function -> its wrapper, kept the same
+		local function subscribed(fn)
+			local w = wrapped[fn]
+			if not w then
+				w = function(...)
+					-- exactly the same hooks every time, whatever happens below
+					overlay.subscribe()
+					return fn(...)
+				end
+				wrapped[fn] = w
+			end
+			return w
+		end
+		replacementApi.ReplaceRecipe(builtin.ActionFn, wrapParams(previousAFN, function(params)
+			if not isParams(params) or type(params.fn) ~= "function" then return params end
+			local copy = copyOf(params)
+			copy.fn = subscribed(params.fn)
+			return copy
+		end))
+	else
+		log("ActionFn not reachable: overlay off")
+		return
+	end
+
 	local erBuilt = false -- an EdgeRenderable was built since the last descriptor
 	local ownER = false -- building our own: leave it alone
 
@@ -105,8 +141,6 @@ local function doReplace(replacementApi)
 		if not isParams(params) then return params end
 		local hadER = erBuilt
 		erBuilt = false
-		local okSub, err = pcall(overlay.subscribe)
-		if not okSub then log("subscribe: " .. tostring(err)) end
 		local lines = overlay.lines()
 		if hadER or not lines then return params end
 		local ok2, injected = pcall(function()
